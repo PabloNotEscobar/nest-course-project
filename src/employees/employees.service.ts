@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeepPartial, Repository } from 'typeorm';
-
+import { LoggingService } from '../logging/logging.service';
 import { Employee } from './employee.entity';
 import { RedisService } from '../redis/redis.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -22,6 +22,8 @@ export class EmployeesService {
      private readonly redis: RedisService,
 
      private readonly notifications: NotificationsService,
+
+     private readonly logging: LoggingService,
  ) {}
 
  private listKey(query: any): string {
@@ -142,9 +144,15 @@ export class EmployeesService {
  }
 
  // Создание сотрудника
+ // Создание сотрудника
  async create(data: DeepPartial<Employee>): Promise<Employee> {
   const employee = this.repo.create(data);
   const saved = await this.repo.save(employee);
+
+  // Записываем событие создания сотрудника в Elasticsearch
+  void this.logging.log('info', 'employee.created', {
+   employeeId: saved.id,
+  });
 
   await this.invalidate();
 

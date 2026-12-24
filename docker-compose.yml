@@ -54,6 +54,8 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: course-nestjs
+    environment:
+      ELASTICSEARCH_NODE: http://elasticsearch:9200
     restart: unless-stopped
     env_file:
       - .env
@@ -69,7 +71,70 @@ services:
       mailhog:
         condition: service_started
 
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: course-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - app
+
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: course-grafana
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin123
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+    depends_on:
+      - prometheus
+
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.0
+    container_name: course-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    restart: unless-stopped
+
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.19.0
+    container_name: course-kibana
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      - elasticsearch
+    restart: unless-stopped
+
+
+
+
+
 volumes:
   postgres_data:
   redis_data:
   rustfs_data:
+  prometheus_data:
+  grafana_data:
+  elasticsearch_data:
+    driver: local
